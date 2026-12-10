@@ -40,4 +40,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build --tag portfolio-ci portfolio
       - run: test "$(docker image inspect --format '{{.Config.User}}' portfolio-ci)" = "10001:10001"
-      - run: docker run --rm portfolio-ci python -m compileall -q app
+      - run: docker run --rm -e PYTHONPYCACHEPREFIX=/tmp/pycache portfolio-ci python -m compileall -q app
+      - run: |
+          docker run --rm portfolio-ci python -c 'from app.main import app; from fastapi.testclient import TestClient; client = TestClient(app); assert client.get("/api/health").status_code == 200; assert client.get("/api/ready").status_code == 503'
