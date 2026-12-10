@@ -23,7 +23,9 @@ def build_retriever():
 
 
     embeddings = OpenAIEmbeddings(
-        api_key=settings.ai_api_key
+        api_key=settings.ai_api_key,
+        request_timeout=20,
+        max_retries=0,
     )
 
 
@@ -32,6 +34,8 @@ def build_retriever():
     chunks = split_documents(
         documents
     )
+    if not chunks:
+        return None
 
 
     vectorstore = Chroma.from_documents(
