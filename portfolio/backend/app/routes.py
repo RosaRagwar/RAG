@@ -1,9 +1,14 @@
 from fastapi import APIRouter
-from fastapi import Depends
+from fastapi import Depends, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .ai import ai_service
-from .database import get_db
+from .database import get_db, engine
+from .config import settings
+from .rag.loader import KNOWLEDGE_DIR
+from .rag.service import RAGUnavailable
 from .models import ContactMessage
 from .schemas import ChatRequest
 from .schemas import ChatResponse
@@ -27,10 +32,16 @@ def health():
 
 @router.get("/ready")
 def ready():
+    # Local readiness only: no billable provider call from a health probe.
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    if not settings.ai_api_key.strip() or not any(KNOWLEDGE_DIR.glob("*.md")):
+        raise HTTPException(status_code=503, detail="AI configuration unavailable")
+    return {"status": "ready", "scope": "local_dependencies"}
 
-    return {
-        "status": "ready",
-    }
 
 @router.post(
     "/contact",
@@ -64,6 +75,7 @@ def chat(
     payload: ChatRequest,
 ):
 
-    return rag_service.answer(
-        payload.message
-    )
+    try:
+        return ai_service.chat(payload.message)
+    except RAGUnavailable as exc:
+        raise HTTPException(status_code=503, detail="AI service unavailable") from exc
