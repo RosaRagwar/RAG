@@ -16,3 +16,13 @@ backend/data/chroma
 node_modules
 
 README.md
+
+**/.env
+**/.env.*
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/chroma
